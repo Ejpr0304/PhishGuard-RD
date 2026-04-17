@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PhishGuard – Detector de Phishing</title>
+  <meta name="description" content="Sistema avanzado de detección de phishing. Analiza correos electrónicos con VirusTotal, URLScan y heurísticas de seguridad." />
+  
+  <!-- Fuentes -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  
+  <!-- Google Identity Services -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <!-- Chart.js para el Dashboard -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="style-dashboard.css?v=2" />
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════
+     PANTALLA DE LOGIN
+════════════════════════════════════════════════ -->
+<div id="login-screen" class="screen active">
+  <div class="login-bg">
+    <div class="login-blob blob-1"></div>
+    <div class="login-blob blob-2"></div>
+    <div class="login-blob blob-3"></div>
+  </div>
+
+  <div class="login-card">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+      </div>
+      <h1 class="brand-name">PhishGuard</h1>
+      <p class="brand-tagline">Protección inteligente contra phishing</p>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tab-group" role="tablist">
+      <button class="tab-btn active" id="tab-login" role="tab" onclick="switchTab('login')">Iniciar Sesión</button>
+      <button class="tab-btn" id="tab-register" role="tab" onclick="switchTab('register')">Registrarse</button>
+    </div>
+
+    <!-- Login Form -->
+    <form id="form-login" class="auth-form" onsubmit="handleLogin(event)">
+      <div class="field-group">
+        <label class="field-label" for="login-email">Correo electrónico</label>
+        <input id="login-email" type="email" class="field-input" placeholder="usuario@ejemplo.com" required autocomplete="email" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="login-password">Contraseña</label>
+        <input id="login-password" type="password" class="field-input" placeholder="••••••••" required autocomplete="current-password" />
+      </div>
+      <button type="submit" class="btn-primary" id="btn-login">
+        <span class="btn-text">Iniciar Sesión</span>
+        <span class="btn-loader hidden"></span>
+      </button>
+    </form>
+
+    <!-- Register Form -->
+    <form id="form-register" class="auth-form hidden" onsubmit="handleRegister(event)">
+      <div class="field-group">
+        <label class="field-label" for="reg-name">Nombre completo</label>
+        <input id="reg-name" type="text" class="field-input" placeholder="Juan Pérez" required autocomplete="name" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="reg-email">Correo electrónico</label>
+        <input id="reg-email" type="email" class="field-input" placeholder="usuario@ejemplo.com" required autocomplete="email" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="reg-password">Contraseña</label>
+        <input id="reg-password" type="password" class="field-input" placeholder="Mínimo 6 caracteres" required minlength="6" autocomplete="new-password" />
+      </div>
+      <button type="submit" class="btn-primary" id="btn-register">
+        <span class="btn-text">Crear Cuenta</span>
+        <span class="btn-loader hidden"></span>
+      </button>
+    </form>
+
+    <!-- Separador -->
+    <div class="divider"><span>o continúa con</span></div>
+
+    <!-- Google Login Button -->
+    <button class="btn-google" id="btn-google" onclick="handleGoogleLogin()">
+      <svg viewBox="0 0 24 24" class="google-icon">
+        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+        <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+      </svg>
+      Continuar con Google
+    </button>
+
+    <!-- Mensaje de error -->
+    <div id="auth-error" class="alert-error hidden"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     DASHBOARD PRINCIPAL
+════════════════════════════════════════════════ -->
+<div id="dashboard-screen" class="screen hidden">
+  
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon sm">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+      </div>
+      <span>PhishGuard</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <button class="nav-item active" id="nav-dashboard" onclick="showPanel('dashboard')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+        Dashboard
+      </button>
+      <button class="nav-item" id="nav-eml" onclick="showPanel('eml')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        Subir .EML
+      </button>
+      <button class="nav-item" id="nav-manual" onclick="showPanel('manual')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        Entrada Manual
+      </button>
+      <button class="nav-item" id="nav-gmail" onclick="showPanel('gmail')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+        Mis Correos Gmail
+      </button>
+      <button class="nav-item" id="nav-rule-detail" onclick="showPanel('rule-detail')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+        Explorador de Reglas
+      </button>
+      <button class="nav-item" id="nav-rules" onclick="showPanel('rules')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+        Gestión de Reglas
+      </button>
+      <button class="nav-item" id="nav-history" onclick="showPanel('history')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        Historial de Análisis
+      </button>
+
+      <div class="nav-divider"></div>
+      
+      <button class="nav-item" id="nav-settings" onclick="showPanel('settings')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        Configuración
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-chip" id="user-chip">
+        <div class="user-avatar" id="user-avatar">?</div>
+        <div class="user-info">
+          <span class="user-name" id="user-name">Usuario</span>
+          <span class="user-email-display" id="user-email-display">correo@ejemplo.com</span>
+        </div>
+      </div>
+      <button class="btn-logout" onclick="handleLogout()" title="Cerrar sesión">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Contenido Principal -->
+  <main class="main-content">
+
+    <!-- ── Panel: Dashboard ── -->
+    <section class="panel active" id="panel-dashboard">
+      <div class="panel-header">
+        <h2>Dashboard</h2>
+        <p>Estadísticas y resumen de tus análisis</p>
+      </div>
+
+      <!-- Métricas Superiores -->
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-title">Correos Analizados</div>
+          <div class="metric-value" id="stat-total">0</div>
+        </div>
+        <div class="metric-card danger">
+          <div class="metric-title">Phishing Detectados</div>
+          <div class="metric-value" id="stat-phishing">0</div>
+        </div>
+        <div class="metric-card warning">
+          <div class="metric-title">Correos Sospechosos</div>
+          <div class="metric-value" id="stat-suspicious">0</div>
+        </div>
+        <div class="metric-card success">
+          <div class="metric-title">Correos Seguros</div>
+          <div class="metric-value" id="stat-safe">0</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-title">Score Promedio</div>
+          <div class="metric-value" id="stat-avg">0</div>
+        </div>
+      </div>
+
+      <!-- Gráficos -->
+      <div class="charts-grid mt-16">
+        <div class="chart-container" style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 250px;">
+          <h4 style="width: 100%; text-align: left;">Clasificación General</h4>
+          <div style="position: relative; height: 180px; width: 100%;">
+            <canvas id="chart-classifications"></canvas>
+          </div>
+        </div>
+        <div class="chart-container" style="min-height: 250px; display: flex; flex-direction: column;">
+          <h4>Evolución del Score</h4>
+          <div style="position: relative; height: 180px; width: 100%;">
+            <canvas id="chart-score-timeline"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Contenido Inferior -->
+      <div class="bottom-grid mt-16" style="margin-top: 32px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+        <!-- Actividad Reciente -->
+        <div>
+          <h3 style="margin-bottom: 12px; font-size: 1.125rem;">Últimas Detecciones</h3>
+          <div id="dashboard-recent-list" class="history-list">
+            <div class="loading-state">
+              <div class="spinner"></div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Efectividad de Reglas -->
+        <div>
+          <h3 style="margin-bottom: 12px; font-size: 1.125rem;">Efectividad de Reglas</h3>
+          <div class="rules-effectiveness-list">
+            <!-- Cargado vía JS -->
+            <div class="loading-state">
+              <div class="spinner"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Panel: Analizar EML ── -->
+    <section class="panel" id="panel-eml">
+      <div class="panel-header">
+        <h2>Subir Archivo .EML</h2>
+        <p>Detecta phishing arrastrando tu archivo EML original</p>
+      </div>
+      <div id="method-eml" class="method-content active">
+        <div class="drop-zone" id="drop-zone" 
+             ondragover="event.preventDefault(); this.classList.add('drag-over')"
+             ondragleave="this.classList.remove('drag-over')"
+             ondrop="handleFileDrop(event)">
+          <div class="drop-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
+          <p class="drop-title">Arrastra tu archivo .eml aquí</p>
+          <p class="drop-sub">o haz clic para seleccionar</p>
+          <input type="file" id="eml-input" accept=".eml" class="file-input" onchange="handleFileSelect(event)" />
+          <button class="btn-outline" onclick="document.getElementById('eml-input').click()">Seleccionar archivo</button>
+        </div>
+        <div id="eml-preview" class="file-preview hidden">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>
+          <span id="eml-filename">archivo.eml</span>
+          <button onclick="clearFile()" class="btn-icon-sm">✕</button>
+        </div>
+        <button class="btn-primary btn-full mt-16" id="btn-analyze-eml" onclick="analyzeEml()" disabled>
+          <span class="btn-text">🔍 Iniciar Análisis</span>
+          <span class="btn-loader hidden"></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ── Panel: Entrada Manual ── -->
+    <section class="panel" id="panel-manual">
+      <div class="panel-header">
+        <h2>Análisis Manual</h2>
+        <p>Copia y pega los detalles de un correo sospechoso</p>
+      </div>
+      <div id="method-manual" class="method-content active">
+        <div class="form-grid">
+          <div class="field-group">
+            <label class="field-label" for="m-sender">Remitente (From)</label>
+            <input id="m-sender" class="field-input" type="text" placeholder="phisher@dominio-sospechoso.com" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="m-subject">Asunto (Subject)</label>
+            <input id="m-subject" class="field-input" type="text" placeholder="¡URGENTE! Verifica tu cuenta ahora" />
+          </div>
+          <div class="field-group full-width">
+            <label class="field-label" for="m-body">Cuerpo del correo</label>
+            <textarea id="m-body" class="field-input field-textarea" placeholder="Pega aquí el contenido del correo..."></textarea>
+          </div>
+          <div class="field-group full-width">
+            <label class="field-label" for="m-urls">URLs adicionales (una por línea, opcional)</label>
+            <textarea id="m-urls" class="field-input field-textarea sm" placeholder="https://sitio-sospechoso.com/login&#10;https://otro-link.xyz"></textarea>
+          </div>
+        </div>
+        <button class="btn-primary btn-full mt-16" id="btn-analyze-manual" onclick="analyzeManual()">
+          <span class="btn-text">🔍 Iniciar Análisis</span>
+          <span class="btn-loader hidden"></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ── Panel: Detalles de Regla ── -->
+    <section class="panel" id="panel-rule-detail">
+      <div class="panel-header" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;">
+        <div>
+          <h2>Explorador de Reglas</h2>
+          <p>Analizando correos de tu historial asociados a heurísticas</p>
+        </div>
+        <select id="rule-select" onchange="loadRuleDetails(this.value)" class="field-input" style="width: auto; min-width: 250px;">
+          <!-- Opciones cargadas dinámicamente vía fetch al Backend -->
+        </select>
+      </div>
+      
+      <div id="rule-affected-stats" class="metrics-grid mt-16" style="margin-bottom: 24px;">
+         <div class="metric-card"><div class="metric-title">Correos Afectados</div><div class="metric-value" id="rule-stat-count">0</div></div>
+         <div class="metric-card danger"><div class="metric-title">Phishing Asignados</div><div class="metric-value" id="rule-stat-phish">0</div></div>
+      </div>
+
+      <h3 style="margin-bottom:12px; font-size: 1.125rem;">Correos que activaron esta regla en tu historial</h3>
+      <div id="rule-affected-list" class="history-list mt-16">
+        <div class="loading-state"><div class="spinner"></div></div>
+      </div>
+    </section>
+
+    <!-- ── Panel: Gestión de Reglas ── -->
+    <section class="panel" id="panel-rules">
+      <div class="panel-header" style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;">
+        <div>
+          <h2>Gestión de Reglas</h2>
+          <p>Crea, edita y administra las reglas que alimentan el motor de clasificación.</p>
+        </div>
+        <button class="btn-primary" onclick="openRuleModal()">+ Nueva Regla</button>
+      </div>
+      <div id="rules-list" class="history-list mt-16" style="gap: 12px;">
+        <div class="loading-state"><div class="spinner"></div></div>
+      </div>
+    </section>
+
+    <!-- ── Panel: Configuración ── -->
+    <section class="panel" id="panel-settings">
+      <div class="panel-header">
+        <h2>Configuración</h2>
+        <p>Opciones de personalización, perfil y preferencias de análisis</p>
+      </div>
+      <div class="settings-grid">
+        <!-- Profile Card -->
+        <div class="settings-card">
+          <h3>👤 Mi Perfil</h3>
+          <div class="field-group">
+            <label class="field-label">Nombre</label>
+            <input type="text" class="field-input" id="set-name" value="" />
+          </div>
+          <div class="field-group mt-16" style="margin-top:12px">
+            <label class="field-label">Correo electrónico</label>
+            <input type="email" class="field-input" id="set-email" value="" />
+          </div>
+          <button class="btn-primary mt-16" onclick="updateProfile()">Actualizar Perfil</button>
+        </div>
+
+        <!-- Password Card -->
+        <div class="settings-card">
+          <h3>🔒 Seguridad</h3>
+          <div class="field-group">
+            <label class="field-label">Contraseña Actual</label>
+            <input type="password" id="set-current-password" class="field-input" placeholder="••••••••" />
+          </div>
+          <div class="field-group mt-16" style="margin-top:12px">
+            <label class="field-label">Nueva Contraseña</label>
+            <input type="password" id="set-new-password" class="field-input" placeholder="Nueva clave" />
+          </div>
+          <button class="btn-primary mt-16" onclick="updatePassword()">Cambiar Contraseña</button>
+        </div>
+
+
+      </div>
+    </section>
+
+    <!-- ── Panel: Gmail ── -->
+    <section class="panel" id="panel-gmail">
+      <div class="panel-header">
+        <h2>Correos de Gmail</h2>
+        <p>Selecciona un correo de tu bandeja para analizarlo</p>
+      </div>
+
+      <div id="gmail-not-connected" class="empty-state">
+        <div class="empty-icon">📬</div>
+        <h3>Conecta tu Gmail</h3>
+        <p>Inicia sesión con Google para ver y analizar tus correos recientes</p>
+        <button class="btn-google mt-16" onclick="handleGoogleLogin()">
+          <svg viewBox="0 0 24 24" class="google-icon">
+            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+          </svg>
+          Conectar Gmail
+        </button>
+      </div>
+
+      <div id="gmail-connected" class="hidden">
+        <div class="gmail-toolbar">
+          <div class="field-group no-margin">
+            <input id="gmail-query" class="field-input sm" type="text" placeholder="Filtrar: ej. is:unread, from:banco.com" />
+          </div>
+          <button class="btn-outline sm" onclick="loadGmailMessages()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-.08-8.825"/></svg>
+            Actualizar
+          </button>
+        </div>
+
+        <div id="gmail-list" class="gmail-list">
+          <div class="loading-state" id="gmail-loading">
+            <div class="spinner"></div>
+            <span>Cargando correos...</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Panel: Historial ── -->
+    <section class="panel" id="panel-history">
+      <div class="panel-header">
+        <h2>Historial de Análisis</h2>
+        <p>Correos analizados previamente</p>
+      </div>
+      <div id="history-list" class="history-list">
+        <div class="loading-state">
+          <div class="spinner"></div>
+          <span>Cargando historial...</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     MODAL DE RESULTADOS
+════════════════════════════════════════════════ -->
+<div id="result-modal" class="modal-overlay hidden">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>Resultado del Análisis</h3>
+      <button class="btn-icon" onclick="closeResultModal()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body" id="result-content">
+      <!-- Se llena dinámicamente -->
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline" onclick="closeResultModal()">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     MODAL DE REGLA
+════════════════════════════════════════════════ -->
+<div id="rule-modal" class="modal-overlay hidden">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 id="rule-modal-title">Gestión de Regla</h3>
+      <button class="btn-icon" onclick="closeRuleModal()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <form id="rule-form" onsubmit="saveRule(event)">
+        <input type="hidden" id="rule-id" />
+        <div class="field-group">
+          <label class="field-label">Nombre</label>
+          <input type="text" id="rule-name" class="field-input" required />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Descripción</label>
+          <input type="text" id="rule-desc" class="field-input" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Tipo</label>
+          <select id="rule-type" class="field-input">
+            <option value="keyword">Palabra Clave (Keyword)</option>
+            <option value="regex">Patrón Regular (Regex)</option>
+            <option value="heuristica">Heurística</option>
+            <option value="PATRON">Patrón</option>
+            <option value="KEYWORD">KEYWORD</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Patrón</label>
+          <input type="text" id="rule-pattern" class="field-input" required />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Peso (Score)</label>
+          <input type="number" step="0.1" id="rule-weight" class="field-input" required />
+        </div>
+        <div class="field-group" style="display: flex; align-items: center; gap: 10px; margin-top: 10px;">
+          <label class="field-label" style="margin: 0;">Activa</label>
+          <label class="switch"><input type="checkbox" id="rule-active"><span class="slider"></span></label>
+        </div>
+        <button type="submit" class="btn-primary btn-full mt-16" id="btn-save-rule">Guardar Regla</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     TOAST DE NOTIFICACIONES
+════════════════════════════════════════════════ -->
+<div id="toast-container" class="toast-container"></div>
+
+<!-- ═══════════════════════════════════════════════
+     MODAL: COMPLETAR REGISTRO CON GOOGLE
+════════════════════════════════════════════════ -->
+<div id="google-register-modal" class="modal-overlay hidden">
+  <div class="modal-card" style="max-width: 440px;">
+    <div class="modal-header">
+      <h3>Completar Registro</h3>
+      <button class="btn-icon" onclick="closeGoogleRegisterModal()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <!-- Banner Google -->
+      <div style="display:flex;align-items:center;gap:12px;background:rgba(66,133,244,0.1);border:1px solid rgba(66,133,244,0.3);border-radius:10px;padding:12px 16px;margin-bottom:20px;">
+        <svg viewBox="0 0 24 24" width="28" height="28" style="flex-shrink:0">
+          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+        </svg>
+        <div>
+          <div style="font-size:0.875rem;font-weight:600;color:var(--text-primary)">¡Bienvenido a PhishGuard!</div>
+          <div style="font-size:0.8rem;color:var(--text-muted)">Tu cuenta de Google fue verificada. Confirma tu nombre para continuar.</div>
+        </div>
+      </div>
+
+      <form id="google-register-form" onsubmit="handleGoogleRegister(event)">
+        <input type="hidden" id="google-reg-token" />
+        
+        <div class="field-group">
+          <label class="field-label" for="google-reg-name">Nombre completo</label>
+          <input id="google-reg-name" type="text" class="field-input" placeholder="Tu nombre" required minlength="2" maxlength="100" />
+          <small style="color:var(--text-muted);font-size:0.8rem;margin-top:4px;display:block">Puedes editar el nombre que envió Google</small>
+        </div>
+
+        <div class="field-group" style="margin-top:14px;">
+          <label class="field-label">Correo electrónico (de Google)</label>
+          <input id="google-reg-email" type="email" class="field-input" readonly style="opacity:0.7;cursor:not-allowed;" />
+        </div>
+
+        <div id="google-reg-error" class="alert-error hidden" style="margin-top:12px;"></div>
+
+        <button type="submit" class="btn-primary btn-full" id="btn-google-register" style="margin-top:20px;">
+          <span class="btn-text">✅ Crear mi cuenta</span>
+          <span class="btn-loader hidden"></span>
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+
+<!-- Loading global -->
+<div id="global-loader" class="global-loader hidden">
+  <div class="loader-content">
+    <div class="loader-ring"></div>
+    <p id="loader-text">Analizando correo...</p>
+    <small>Esto puede tomar unos segundos</small>
+    <button class="btn-outline mt-16" onclick="cancelAnalysis()" id="btn-cancel-analysis">
+      ✕ Cancelar Análisis
+    </button>
+  </div>
+</div>
+
+<script src="script.js?v=2"></script>
+</body>
+</html>
